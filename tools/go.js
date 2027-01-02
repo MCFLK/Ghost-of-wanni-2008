@@ -1,0 +1,2 @@
+(async () => { })();
+window.GO = async i => { localStorage.removeItem('ghosts-wanni-v1'); GW.start(null); GW.MS.skipCut(); GW.run(.2); GW.G.god = true; if (i > 0) { GW.give('rifle', 200); GW.P.frag = 6; GW.P.smoke = 3; } if (i > 1) GW.give('sniper', 40); GW.equip(i ? 'rifle' : 'pistol'); GW.run(.4); if (i) { const st = [null, null, null, [40, -250, 1], [150, 500, 1]][i]; GW.MS.begin(i, { tp: 1, now: true, nocut: true, pos: GW.MS.MISSIONS[i].start || st }); GW.run(.5); } };
