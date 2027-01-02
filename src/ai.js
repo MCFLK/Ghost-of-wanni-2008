@@ -228,12 +228,9 @@ export function hurtEnemy(e, dmg, o = {}) {
   }
 
   e.dead = true; e.hp = 0; e.icon.visible = false;
-<<<<<<< HEAD
   e.sol.ragdoll(o.dir ? o.dir : new V3(), o.at, { blast: !!o.blast, quiet: !!(o.quiet || o.silent) });
-=======
   const imp = (o.dir ? o.dir.clone().multiplyScalar(o.blast ? 8 : 2.6) : new V3()).add(new V3(0, o.blast ? 5 : .4, 0));
   e.sol.ragdoll(imp, o.at);
->>>>>>> 3a393176b48f854f3a648f923c02c483504a35ab
   e.deadT = G.time;
   G.bodies.push(e);
   if (o.by === 'player') { G.player.stats.kills++; if (o.head) G.player.stats.heads++; }
@@ -417,11 +414,8 @@ function nearDangerNade(x, z, r = 8.2) {
   const list = G.nades;
   if (!list || !list.length) return false;
   for (const n of list) {
-<<<<<<< HEAD
     if (n.k !== 'frag' || n.wait > 0) continue;
-=======
     if (n.k !== 'frag') continue;
->>>>>>> 3a393176b48f854f3a648f923c02c483504a35ab
     const dx = x - n.m.position.x, dz = z - n.m.position.z;
     if (dx * dx + dz * dz < r * r) return true;
   }
@@ -433,11 +427,8 @@ function checkGrenadeEvade(e) {
   const list = G.nades;
   if (!list || !list.length || e.still || e.evadeCd > 0) return false;
   for (const n of list) {
-<<<<<<< HEAD
     if (n.k !== 'frag' || n.wait > 0) continue;
-=======
     if (n.k !== 'frag') continue;
->>>>>>> 3a393176b48f854f3a648f923c02c483504a35ab
     const p = n.m.position;
     const dx = e.pos.x - p.x, dz = e.pos.z - p.z;
     const d = Math.hypot(dx, dz);
@@ -852,11 +843,8 @@ function think(e, dt) {
         e.nade--;
         e.sol.st.toss = 1;
         const h = v1.subVectors(t, e.pos), T = 1.32;
-<<<<<<< HEAD
         addNade(e.pos.clone().add(new V3(0, 1.7, 0)), new V3(h.x / T, h.y / T + 5.5 * T, h.z / T), 'frag', 3.2, e);
-=======
         addNade(e.pos.clone().add(new V3(0, 1.7, 0)), new V3(h.x / T, h.y / T + 5.5 * T, h.z / T));
->>>>>>> 3a393176b48f854f3a648f923c02c483504a35ab
         sound('shout', e.pos);
       }
     } else if (e.reloadT > 0) {
@@ -978,11 +966,8 @@ function boss(e, dt) {
     e.sol.st.toss = 1;
     for (let i = 0; i <= (ph > 1 ? 1 : 0); i++) {
       const h = v1.subVectors(G.player.pos, e.pos), T = 1.3;
-<<<<<<< HEAD
       addNade(e.pos.clone().add(new V3(0, 1.8, 0)), new V3(h.x / T + (R() - .5) * 3, h.y / T + 5.5 * T, h.z / T + (R() - .5) * 3), 'frag', 3.2, e);
-=======
       addNade(e.pos.clone().add(new V3(0, 1.8, 0)), new V3(h.x / T + (R() - .5) * 3, h.y / T + 5.5 * T, h.z / T + (R() - .5) * 3));
->>>>>>> 3a393176b48f854f3a648f923c02c483504a35ab
     }
     sound('shout', e.pos);
   }
@@ -1040,10 +1025,7 @@ export function updateAI(dt) {
         pitch: e.pitch, yaw: 0,
         vx: e.vel.x * c - e.vel.z * n,
         vz: e.vel.x * n + e.vel.z * c,
-<<<<<<< HEAD
         want: e.want,
-=======
->>>>>>> 3a393176b48f854f3a648f923c02c483504a35ab
         look: e.state === 'INVESTIGATE' || e.state === 'SEARCH' ? Math.sin(G.time * 1.3 + e.id) * .55 : 0,
         nod: e.grab ? -.5 : 0,
         foot: d < 34 ? (T, sd, out) => sampleFoot(e.pos.x, e.pos.y, e.pos.z, e.yaw, T, sd === 'l' ? .13 : -.13, out) : null,

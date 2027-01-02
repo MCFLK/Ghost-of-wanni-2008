@@ -22,13 +22,10 @@ A work of fiction: the people, units and events are invented.
 
 Touch controls appear on phones and tablets. Push the stick past its edge to sprint. The game asks for full screen and landscape when a mission starts, and it also works in portrait.
 
-<<<<<<< HEAD
 ## Animations
 
 Walking, setting off into a run, reloading and grenade throwing use Mixamo clips, baked into `src/anim-data.js`. To re-bake after changing a clip, put `Walking.fbx`, `Idle_To_Running.fbx`, `Reloading.fbx` and `Grenade_Throw.fbx` in one folder, run `node tools/bake-anim.mjs <folder>`, then `node build.mjs`. The FBX files are not needed to play or build.
 
-=======
->>>>>>> 3a393176b48f854f3a648f923c02c483504a35ab
 ## Graphics settings
 
 Phones and tablets get a suitable setting automatically; computers start on High. Change it under Graphics in the menu.
