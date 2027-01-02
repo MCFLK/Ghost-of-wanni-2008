@@ -1,6 +1,5 @@
 // Articulated soldiers: MakeHuman CC0 body + skinned uniform/gear, analytic IK gait and weapon poses, verlet ragdoll.
 import * as THREE from 'three'; import HD from './human-data.js'; import ANIM from './anim-data.js'; import { G, V3, clamp, lerp, sat, smooth, damp, rng, height, floorAt, normalAt, mudAt, pushOut } from './core.js'; import { Kit } from './structures.js';
-import * as THREE from 'three'; import HD from './human-data.js'; import { G, V3, clamp, lerp, sat, smooth, damp, rng, height, floorAt, normalAt, mudAt, pushOut } from './core.js'; import { Kit } from './structures.js';
 const Q = THREE.Quaternion, dec = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
 const NM = HD.names, BI = Object.fromEntries(NM.map((n, i) => [n, i])), N0 = HD.n, part = dec(HD.part, Uint8Array), SI = dec(HD.si, Uint8Array), SW = dec(HD.sw, Uint8Array), LOD = HD.lods.map(l => l.map(s => dec(s, Uint16Array)));
 const isArm = b => /clav|arm|hand|thumb|index|middle|ring|pinky/.test(b);
@@ -233,7 +232,7 @@ export class Soldier {
       this.b[BI.head].add(this.hatPivot);
     }
     this.lens = {}; for (const s of ['l', 'r']) { const L = (a, b) => J[BI[a]].distanceTo(J[BI[b]]); this.lens[s] = [L('upperarm_' + s, 'lowerarm_' + s), L('lowerarm_' + s, 'hand_' + s), L('thigh_' + s, 'calf_' + s), L('calf_' + s, 'foot_' + s)]; const h = J[BI['hand_' + s]], d = a1.subVectors(J[BI['middle_01_' + s]], h).clone().normalize(), t = a2.subVectors(J[BI['index_01_' + s]], J[BI['pinky_01_' + s]]).clone(), palm = (s === 'r' ? new V3().crossVectors(t, d) : new V3().crossVectors(d, t)).normalize(); this['hr' + s] = { d, palm, ax: new V3().crossVectors(d, palm).normalize() }; } this.gunT = { p: new V3(-.1, 1.1, .3), q: new Q() }; this.gp = new V3(); this.gq = new Q(); this.curl('l', .5); this.curl('r', .5); this.lod = 0; }
-  hold(k) { if (this.gunK === k) return; const had = this.gunK !== undefined; if (this.gun) this.root.remove(this.gun); this.gunK = k; this.gun = null; if (k) { this.gun = gunMesh(k); this.root.add(this.gun); } this.curl('r', k ? 1 : .35, !!k); this.curl('l', k && k !== 'knife' ? (GUN[k]?.one ? .85 : .75) : .35); if (had) this.st.swap = 1; }
+  hold(k) { if (this.gunK === k) return; const had = this.gunK !== undefined; if (this.gun) this.root.remove(this.gun); this.gunK = k; this.gun = null; if (k) { this.gun = gunMesh(k); this.root.add(this.gun); } this.curl('r', k ? 1 : .35, !!k && k !== 'knife'); this.curl('l', k && k !== 'knife' ? (GUN[k]?.one ? .85 : .75) : .35); if (had) this.st.swap = 1; }
   curl(s, a, trig) { for (const f of FN) for (let i = 1; i <= 3; i++) { const b = this.b[BI[`${f}_0${i}_${s}`]], h = this['hr' + s]; let k = f === 'thumb' ? a * (i === 1 ? .28 : .42) : a * (i === 1 ? .95 : 1.15); if (trig && f === 'index') k *= .45; if (f === 'thumb') b.quaternion.setFromAxisAngle(h.d, (s === 'r' ? -1 : 1) * k * .85); else b.quaternion.setFromAxisAngle(h.ax, k); } }
   glow(a, px) { if (a < .02) { if (this.gl) this.gl.visible = false; return; } if (!this.gl) { const m = this.gl = new THREE.SkinnedMesh(this.c.geos[this.lod], glowMat()); m.frustumCulled = false; m.renderOrder = 40; this.root.add(m); m.bind(this.mesh.skeleton, this.mesh.bindMatrix); } this.gl.visible = true; this.gl.material.uniforms.a.value = a; this.gl.material.uniforms.px.value = px; }
   setLod(l) { if (l !== this.lod) { this.lod = l; this.mesh.geometry = this.c.geos[l]; if (this.gl) this.gl.geometry = this.c.geos[l]; } }
@@ -281,7 +280,6 @@ export class Soldier {
     s.reloadW = damp(s.reloadW || 0, hasRel ? 1 : 0, hasRel ? 12 : 9, dt);
     if (hasRel) s.reload = o.reload;
     s.swing = Math.max(0, s.swing - dt * 2.6); s.toss = Math.max(0, s.toss - dt / TOSS_TIME); s.breath += dt;
-    s.swing = Math.max(0, s.swing - dt * 2.6); s.toss = Math.max(0, s.toss - dt * 2); s.breath += dt;
 
     // Smooth locomotion & gait weights (walk -> run -> sprint)
     const v = Math.hypot(s.vx, s.vz);
@@ -325,9 +323,6 @@ export class Soldier {
     const ph = s.phase * Math.PI * 2, mid = Math.PI * sf;
     const mW = wk > .001 ? sample('walk', D[1] >= 0 ? s.phase : 1 - s.phase, true) : null, mS = stW > .001 ? sample('start', s.goT / dur) : null;
     const mR = s.reloadW > .01 && this.gunK ? sample('reload', s.reload) : null, tossU = 1 - s.toss, tossW = s.toss > 0 ? smooth(0, .14, tossU) * smooth(1, .82, tossU) : 0, mT = tossW > .001 ? sample('throw', tossU) : null;
-    s.phase = (s.phase + dt * Math.max(v * sf / SL * (1 - vw * .85) * lerp(1, .06, s.air), settle, turnRate)) % 1;
-    if (mv > .3 && vw < .2 && s.air < .3 && (s.phase < p0 || (p0 < .5 && s.phase >= .5))) s.n = (s.n || 0) + 1;
-    const ph = s.phase * Math.PI * 2, mid = Math.PI * sf;
 
     // Turning bank & acceleration lean
     s.bank = damp(s.bank || 0, clamp(-s.wy * v * .013, -.17, .17) * (1 - pr) * (1 - vw), 6.5, dt);
@@ -390,10 +385,6 @@ export class Soldier {
 
     this.Q[0].identity(); this.b[0].quaternion.identity(); this.P[0].set(0, 0, 0);
     const tw = -Math.cos(ph) * (.065 + .055 * run + .040 * sprint) * (1 - wk) * (1 - stW) * mv * (1 - pr * .75) * (1 - vw) * airG * (1 - swW * .8);
-    const px = side * lerp(.022, .010, run) * mv * onGnd * (1 - low * .5) + vPx;
-
-    this.Q[0].identity(); this.b[0].quaternion.identity(); this.P[0].set(0, 0, 0);
-    const tw = -Math.cos(ph) * (.065 + .055 * run + .040 * sprint) * mv * (1 - pr * .75) * (1 - vw) * airG * (1 - swW * .8);
     const aimY = lerp(0, this.gunK && GUN[this.gunK].one ? -.12 : -.48, aimW) * (1 - pr * .8);
     const body = prPitchW * (Math.PI / 2 - .12);
     const swimP = swW * lerp(.30, 1.14, swMv);
@@ -405,9 +396,6 @@ export class Soldier {
     if (usePrSlope) pq.premultiply(_qSlope);
     if (mW) pq.premultiply(mq(mW, 10, wk));
     if (mS) pq.premultiply(mq(mS, 10, stW));
-    const hipRoll = side * lerp(.034, .022, run) * mv * onGnd * (1 - low * .5) + s.bank * (1 - s.air * .7) + vRoll + swRoll * .65;
-    const pq = E(body + swimP + lean * .45 + s.hit * .1, tw + aimY * .30 + s.yaw * .35 + vYaw, hipRoll, new Q());
-    if (usePrSlope) pq.premultiply(_qSlope);
     this.put('pelvis', pq);
 
     const crv = prPitchW * -.34 + swW * lerp(-.06, -.22, swMv), pit = s.pitch * aimW * (1 - pr);
@@ -469,7 +457,6 @@ export class Soldier {
         pt = lerp(k0, -hs, smooth(.05, .92, t)) + Math.sin(Math.PI * Math.min(1, t * 1.5)) * (.16 + .42 * run);
       }
       const spin = clamp(s.wy * .44 * f, -.5, .5) * s.turn * (1 - wk);
-      const spin = clamp(s.wy * .44 * f, -.5, .5) * s.turn;
       f = f * SL * mv - .085 * run * mv;
       lift = lift * mv + swingArc * .06 * s.turn * (1 - mv);
       pt *= mv * lerp(.3, 1, sat(D[1] * .5 + .5));
@@ -646,7 +633,7 @@ export class Soldier {
         gp.copy(eye).add(a1.set(-.03, -.09 + sway, .365 - s.rec * .05).applyQuaternion(aq));
       }
       gq.copy(aq).multiply(E(-s.rec * (two ? .045 : .22), 0, 0, _qA));
-      if (this.gunK === 'knife') { gp.copy(shR).add(a1.set(.05, -.2, .34)); gq.copy(E(-.3, .5, 0, _qA)); }
+      if (this.gunK === 'knife') { gp.copy(shR).add(a1.set(.05, -.2, .34)); gq.copy(E(-1.2, .25, 0, _qA)); }
 
       const ch = this.P[BI.spine_03];
       // Clear, forward tactical low-ready carry so T-56 & mag stay in front of vest pouches and both hands reach cleanly
@@ -689,10 +676,6 @@ export class Soldier {
         gp.add(a1.set(mR[0], mR[1], mR[2]).applyQuaternion(aq).multiplyScalar(w));
         if (W.one) gp.add(a1.set(0, -.07, -.09).multiplyScalar(w * Math.sin(Math.PI * s.reload)).applyQuaternion(aq));
         gq.multiply(mq(mR, 3, w * (W.one ? .6 : 1)));
-      if (s.reloadW > .01) {
-        const t = Math.sin(s.reload * Math.PI) * s.reloadW;
-        gp.y -= t * .07;
-        gq.multiply(E(-.35 * t, .25 * t, .45 * t, _qA));
       }
       if (s.swap > .01) {
         const sw = Math.sin(s.swap * Math.PI);
@@ -751,9 +734,9 @@ export class Soldier {
       if (onGun) {
         const wq = this.gq;
         if (sd === 'r') {
-          if (this.gunK === 'knife') handT.set(-.012, -.032, -.028).applyQuaternion(wq).add(this.gp);
+          if (this.gunK === 'knife') handT.set(-.028, .068, -.005).applyQuaternion(wq).add(this.gp);
           else handT.set(-.022, -.024, -.086).applyQuaternion(wq).add(this.gp);
-          hd.set(.10, -.10, 1).applyQuaternion(wq);
+          if (this.gunK === 'knife') hd.set(0, -1, 0).applyQuaternion(wq); else hd.set(.10, -.10, 1).applyQuaternion(wq);
           hp.set(1, .05, 0).applyQuaternion(wq);
         } else {
           const f = _vS.copy(W.fore);
@@ -761,9 +744,6 @@ export class Soldier {
             f.addScaledVector(a1.set(mR[7], mR[8], mR[9]), s.reloadW * (W.one ? .35 : 1));
             const m = ANIM.reload.f[Math.round(ANIM.reload.mag * (ANIM.reload.f.length - 1))], near = Math.exp(-(((s.reload - ANIM.reload.mag) / .13) ** 2)) * s.reloadW;
             f.addScaledVector(a1.copy(W.mag).sub(W.fore).addScaledVector(a2.set(m[7], m[8], m[9]), W.one ? -.35 : -1), near);
-          if (s.reloadW > .01) {
-            const t = s.reload, w = smooth(0, .2, t) * smooth(1, .8, t) * s.reloadW;
-            f.lerp(t > .32 && t < .58 ? a1.set(.16, -.36, -.18) : W.mag, w);
           }
           if (W.one) {
             handT.copy(f).add(a1.set(.05, -.025, -.075)).applyQuaternion(wq).add(this.gp);
@@ -821,10 +801,6 @@ export class Soldier {
           const w = this.pump;
           if (sd === 'l') { const k = -Math.cos(ph - .2); handT.lerp(a1.set(.21, py + .06 + .12 * Math.max(0, k), .08 + k * (.22 + .05 * sprint)), w); hd.lerp(a1.set(0, -.5, .87), w); hp.lerp(a1.set(-1, 0, 0), w); pole.lerp(a1.set(.12, -.3, -1), w); }
           else pole.lerp(a1.set(-.15, -.35, -1), w);
-        }
-        if (s.toss > 0 && sd === 'l') {
-          const t = 1 - s.toss, w = Math.sin(sat(t * 1.05) * Math.PI);
-          handT.lerp(a1.set(.28, 1.62 - .3 * smooth(.45, .9, t), lerp(-.3, .62, smooth(.25, .6, t))), w);
         }
         if (s.use > .01 && sd === 'l') {
           handT.lerp(a1.set(.10 + Math.sin(G.time * 7) * .035, py + .18 + Math.sin(G.time * 5) * .03, .52), s.use);
@@ -940,13 +916,6 @@ export class Soldier {
     r.p[0].set(this.root.position.x + Math.sin(this.root.rotation.y) * pz, this.root.position.y + py * this.root.scale.x, this.root.position.z + Math.cos(this.root.rotation.y) * pz);
     this.mesh.boundingSphere.center.copy(this.b[BI.pelvis].position);
   }
-  // ---------------- verlet ragdoll
-  ragdoll(imp, at) { const n = ['pelvis', 'neck_01', 'head', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'hand_l', 'hand_r', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r'], p = n.map(b => this.bonePos(b, new V3())); p[2].add(new V3(0, .1, 0)); const yaw = this.root.rotation.y, v = new V3(this.st.vx, 0, this.st.vz).applyAxisAngle(YUP, yaw); const pv = p.map((q, i) => { const w = at !== undefined ? Math.exp(-((q.y - at) ** 2) * 6) : .6; return q.clone().addScaledVector(v, -.016).addScaledVector(imp, -.016 * (.35 + w)); }); const S = [], L = (a, b, k = 1) => S.push([a, b, p[a].distanceTo(p[b]), k]); [[0, 1], [1, 2], [1, 3], [1, 4], [3, 4], [0, 9], [0, 10], [9, 10], [3, 9], [4, 10], [3, 10], [4, 9], [0, 3], [0, 4], [3, 5], [5, 7], [4, 6], [6, 8], [9, 11], [11, 13], [10, 12], [12, 14], [2, 3, .4], [2, 4, .4]].forEach(a => L(...a)); this.rd = { p, pv, S, t: 0, dr: [], rest: 0 }; this.drop = this.gun ? { v: new V3(imp.x * .2, 1, imp.z * .2), w: this.gun, r: Math.random() * 3 } : null; if (this.gun) { G.scene.attach(this.gun); } }
-  rag(dt) { const r = this.rd; if (!r || r.t > 5) return; r.t += dt; const h = Math.min(dt, .033), n = 2; for (let u = 0; u < n; u++) { const d2 = (h / n) ** 2 * -11; for (let i = 0; i < 15; i++) { const p = r.p[i], q = r.pv[i], vx = (p.x - q.x) * .985, vy = (p.y - q.y) * .985, vz = (p.z - q.z) * .985; q.copy(p); p.x += vx; p.y += vy + d2; p.z += vz; } for (let it = 0; it < 7; it++) { for (const [a, b, L, k] of r.S) { const A = r.p[a], B = r.p[b]; a1.subVectors(B, A); const d = a1.length() || 1e-4, f = (d - L) / d * .5 * k; A.addScaledVector(a1, f); B.addScaledVector(a1, -f); } for (const [a, b, m] of [[13, 14, .16], [11, 12, .17], [7, 0, .22], [8, 0, .22], [13, 0, .5], [14, 0, .5], [11, 1, .42], [12, 1, .42], [5, 6, .3]]) { a1.subVectors(r.p[b], r.p[a]); const d = a1.length() || 1e-4; if (d < m) { const f = (d - m) / d * .5; r.p[a].addScaledVector(a1, f); r.p[b].addScaledVector(a1, -f); } } if (it === 3 || it === 6) for (let i = 0; i < 15; i++) { const p = r.p[i], R = i < 3 || i === 9 || i === 10 ? .12 : i === 3 || i === 4 ? .11 : .055, g = floorAt(p.x, p.z, p.y + .1, .3, 0) + R; if (p.y < g) { p.y = g; const q = r.pv[i]; q.x = lerp(q.x, p.x, .42); q.z = lerp(q.z, p.z, .42); q.y = p.y; } } } } if (r.t < 1.6 && !this.noPush) for (const i of [0, 1, 2]) pushOut(r.p[i], .12, r.p[i].y - .05, r.p[i].y + .05);
-    if (this.drop) { const g = this.drop.w, v = this.drop.v; v.y -= 9.8 * dt; g.position.addScaledVector(v, dt); g.rotation.z = damp(g.rotation.z, Math.PI / 2, 5, dt); g.rotation.x = damp(g.rotation.x, 0, 5, dt); const y = floorAt(g.position.x, g.position.z, g.position.y + .3) + .03; if (g.position.y < y) { g.position.y = y; v.set(0, 0, 0); if (r.t > 1) this.drop = null; } }
-    // map particles back to bones, in root space
-    const w = r.p.map(p => this.root.worldToLocal(a1.copy(p)).clone()), up = new V3().subVectors(w[1], w[0]), sh = new V3().subVectors(w[3], w[4]), hp = new V3().subVectors(w[9], w[10]), J = n => this.J[BI[n]], rs = (a, b) => new V3().subVectors(J(b), J(a)); this.b[BI.pelvis].position.copy(w[0]); this.P[BI.pelvis].copy(w[0]); const rU = rs('pelvis', 'neck_01'), X = new V3(1, 0, 0), qp = mapQ(rU, X, up, hp, new Q()), qc = mapQ(rU, X, up, sh, new Q()); this.put('pelvis', qp); for (const [n, t] of [['spine_01', .3], ['spine_02', .65], ['spine_03', 1]]) { this.fk(n); this.put(n, new Q().slerpQuaternions(qp, qc, t)); } this.fk('neck_01'); const hd = new V3().subVectors(w[2], w[1]); this.put('neck_01', mapQ(new V3(0, .2, .04), X, hd, sh, new Q())); this.fk('head'); this.put('head', this.Q[BI.neck_01]); const f = new V3().crossVectors(sh, up).normalize(); // chest forward
-    for (const [s, a, b, c, d, e, g] of [['l', 3, 5, 7, 9, 11, 13], ['r', 4, 6, 8, 10, 12, 14]]) { this.fk('clavicle_' + s); this.put('clavicle_' + s, qc); const L = this.lens[s]; const S = this.fk('upperarm_' + s).clone(), T = w[c].clone(); let pl = new V3().subVectors(w[b], w[a].clone().add(w[c]).multiplyScalar(.5)); if (pl.lengthSq() < 1e-4) pl = f.clone().negate(); this.limb('upperarm_' + s, 'lowerarm_' + s, 'hand_' + s, L[0], L[1], T.add(S).sub(w[a]), pl, new V3(0, -.35, -1)); this.put('hand_' + s, this.Q[BI['lowerarm_' + s]]); const S2 = this.fk('thigh_' + s).clone(); let p2 = new V3().subVectors(w[e], w[d].clone().add(w[g]).multiplyScalar(.5)); if (p2.lengthSq() < 9e-4 || p2.dot(f) < 0) p2.addScaledVector(f, .4); this.limb('thigh_' + s, 'calf_' + s, 'foot_' + s, L[2], L[3], w[g].clone().add(S2).sub(w[d]), p2, FWD); this.put('foot_' + s, this.Q[BI['calf_' + s]]); } this.mesh.boundingSphere.center.copy(w[0]); }
   dispose() { this.root.removeFromParent(); this.gun?.removeFromParent(); this.mesh.skeleton.dispose(); }
 }
 export const BIX = BI;

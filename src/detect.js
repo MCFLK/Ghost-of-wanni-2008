@@ -26,7 +26,6 @@ function view(P) {
     if (s.hat) { // clone() does not carry custom shader code, so hand it over or the hat renders white
       const h = base.clone(); h.onBeforeCompile = (sh, r) => base.onBeforeCompile.call(h, sh, r); h.customProgramCacheKey = () => base.customProgramCacheKey.call(base); s.hat.material = h;
     }
-    if (s.hat) s.hat.material = s.hat.material.clone();
   }
   uFP.value = G.mode === 'play' && !P.dead && P.fpK > .5 ? 1 : 0;
   if (s.hat) s.hat.material.colorWrite = s.hat.material.depthWrite = !uFP.value;

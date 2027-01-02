@@ -229,8 +229,6 @@ export function hurtEnemy(e, dmg, o = {}) {
 
   e.dead = true; e.hp = 0; e.icon.visible = false;
   e.sol.ragdoll(o.dir ? o.dir : new V3(), o.at, { blast: !!o.blast, quiet: !!(o.quiet || o.silent) });
-  const imp = (o.dir ? o.dir.clone().multiplyScalar(o.blast ? 8 : 2.6) : new V3()).add(new V3(0, o.blast ? 5 : .4, 0));
-  e.sol.ragdoll(imp, o.at);
   e.deadT = G.time;
   G.bodies.push(e);
   if (o.by === 'player') { G.player.stats.kills++; if (o.head) G.player.stats.heads++; }
@@ -415,7 +413,6 @@ function nearDangerNade(x, z, r = 8.2) {
   if (!list || !list.length) return false;
   for (const n of list) {
     if (n.k !== 'frag' || n.wait > 0) continue;
-    if (n.k !== 'frag') continue;
     const dx = x - n.m.position.x, dz = z - n.m.position.z;
     if (dx * dx + dz * dz < r * r) return true;
   }
@@ -428,7 +425,6 @@ function checkGrenadeEvade(e) {
   if (!list || !list.length || e.still || e.evadeCd > 0) return false;
   for (const n of list) {
     if (n.k !== 'frag' || n.wait > 0) continue;
-    if (n.k !== 'frag') continue;
     const p = n.m.position;
     const dx = e.pos.x - p.x, dz = e.pos.z - p.z;
     const d = Math.hypot(dx, dz);
@@ -844,7 +840,6 @@ function think(e, dt) {
         e.sol.st.toss = 1;
         const h = v1.subVectors(t, e.pos), T = 1.32;
         addNade(e.pos.clone().add(new V3(0, 1.7, 0)), new V3(h.x / T, h.y / T + 5.5 * T, h.z / T), 'frag', 3.2, e);
-        addNade(e.pos.clone().add(new V3(0, 1.7, 0)), new V3(h.x / T, h.y / T + 5.5 * T, h.z / T));
         sound('shout', e.pos);
       }
     } else if (e.reloadT > 0) {
@@ -967,7 +962,6 @@ function boss(e, dt) {
     for (let i = 0; i <= (ph > 1 ? 1 : 0); i++) {
       const h = v1.subVectors(G.player.pos, e.pos), T = 1.3;
       addNade(e.pos.clone().add(new V3(0, 1.8, 0)), new V3(h.x / T + (R() - .5) * 3, h.y / T + 5.5 * T, h.z / T + (R() - .5) * 3), 'frag', 3.2, e);
-      addNade(e.pos.clone().add(new V3(0, 1.8, 0)), new V3(h.x / T + (R() - .5) * 3, h.y / T + 5.5 * T, h.z / T + (R() - .5) * 3));
     }
     sound('shout', e.pos);
   }
